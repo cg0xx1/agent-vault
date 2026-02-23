@@ -90,11 +90,20 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 - **arbitrageDetectAndExecute:** Use Aave flashloan; repay in same tx after arb.
 - Health factor read before/after; enforce user min health factor.
 
-### 4.3 Vault contract
+### 4.3 Fee contract (treasury)
 
-- **Does not hold user deposits.** User funds stay in the user’s wallet or in DeFi positions (e.g. Aave, liquidity); the agent operates against those via the SDK with user-signed transactions.
-- Vault acts as **fee treasury + operator registry**: only **whitelisted operator(s)** can trigger fee-eligible actions; when the user (or agent on their behalf) realizes profit (e.g. withdraw or yield claim from a protocol), a performance fee (e.g. 15%) is sent to the vault treasury.
+- **Does not hold user deposits.** User funds stay in the user’s wallet or in DeFi positions; every fee-eligible action goes **through our contract** so the contract can take a fee and forward the rest of the logic.
+- Contract acts as **fee router + treasury**: user/agent calls our contract (e.g. `swap(...)`); contract executes the underlying action (swap, lend, etc.) and deducts fee to treasury. Only **whitelisted operator(s)** can be the transaction sender (or the contract checks caller).
 - Optional/post-MVP: per-trade volume fee, management fee (time-based AUM %).
+
+### 4.4 Execution flow (request → encode → sign → broadcast)
+
+1. **Backend receives request** — e.g. `autoSwap({ fromToken, toToken, amount, maxSlippage })` or `yieldOptimize({ asset, amount })`.
+2. **Backend builds transaction** — encodes a call **through our fee contract** (so the contract is in the path and can take fee): e.g. encode `FeeContract.swap(...)` which internally calls Uniswap/Aave and sends fee to treasury.
+3. **Backend returns encoded transaction** — ready-to-sign payload (e.g. `{ to, data, value, gasLimit }` or raw `0x...`).
+4. **Agent signs and broadcasts** — agent (or user) signs the encoded tx with their wallet and broadcasts; no private keys on the backend.
+
+So: **backend = tx builder (encode via our contract); agent = signer + broadcaster.** Funds never touch the backend; the fee is taken on-chain by our contract when the tx is executed.
 
 ---
 
@@ -103,18 +112,20 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 ### 5.1 Entry point
 
 - **Class:** `TradeAgent` or `AgentVaultClient`
-- **Constructor:** `new TradeAgent(vaultAddress, walletClient, options?)`
-  - `vaultAddress`: on-chain vault the agent is allowed to use.
-  - `walletClient`: viem (or compatible) with account + chain.
+- **Constructor:** `new TradeAgent(feeContractAddress, walletClient, options?)` or `new TradeAgent(backendUrl, walletClient, options?)` when using backend to build txs.
+  - `feeContractAddress` / backend: on-chain fee contract address, or backend base URL that builds encoded txs (request → encode via our contract → return encoded tx).
+  - `walletClient`: viem (or compatible) with account + chain; used by the agent to **sign and broadcast** the encoded tx returned by the backend.
   - `options`: risk limits (maxDrawdown, minHealthFactor), simulate (default true), chain preset.
 
 ### 5.2 Main methods
 
+**Backend flow:** request → backend builds encoded tx (call through our fee contract) → returns encoded tx → agent signs and broadcasts. Backend never sees private keys.
+
 | Method | Purpose |
 |--------|--------|
-| `autoSwap(params)` | Best route swap with slippage guard; returns tx or simulation result. **(MVP)** |
-| `yieldOptimize(asset, amount)` | Lend/borrow/loop or farm; returns tx or simulation + estimated APY. **(MVP optional)** |
-| `rebalancePortfolio(targetAllocations)` | Rebalance to target weights; returns tx or simulation. **(MVP optional)** |
+| `autoSwap(params)` | Backend returns encoded tx (swap via fee contract); agent signs and broadcasts. **(MVP)** |
+| `yieldOptimize(asset, amount)` | Backend returns encoded tx (lend/borrow via fee contract); agent signs and broadcasts. **(MVP optional)** |
+| `rebalancePortfolio(targetAllocations)` | Backend returns encoded tx (rebalance via fee contract); agent signs and broadcasts. **(MVP optional)** |
 | `arbitrageDetectAndExecute(threshold?)` | Scan, flashloan, execute if profit &gt; threshold. **(Post-MVP)** |
 | `getReport()` | Audit log: PnL, trade history, current positions. **(MVP)** |
 

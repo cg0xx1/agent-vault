@@ -26,6 +26,12 @@ AI agents **autonomously trade DeFi** in a **safe** way, with **performance-base
 
 ---
 
+## Execution flow
+
+**Backend receives request** → **builds transaction** (encode call through our fee contract so fee is taken on-chain) → **returns encoded tx** → **agent signs and broadcasts**. No user funds or private keys on the backend; fee is taken by the contract when the tx is executed.
+
+---
+
 ## Core features (MVP — 5 days)
 
 **Scope:** 1 required action + 1 optional.

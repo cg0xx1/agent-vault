@@ -11,32 +11,32 @@
 | Goal | Tasks |
 |------|--------|
 | **SDK core** | `TradeAgent` (or `AgentVaultClient`) with viem; chain presets (Base, Arbitrum). |
-| **Vault contract** | Deposit, withdraw, agent-operated; **performance fee 15%** on profit at withdraw/claim. Deploy on Base Sepolia or Base mainnet (low gas). |
+| **Vault contract** | Deposit, withdraw; **operator whitelist** (only whitelisted operator can execute); **performance fee 15%** on profit at withdraw/claim. Deploy on Base Sepolia or Base mainnet. |
 
-**Exit:** Repo builds; vault deployed; SDK can connect to vault.
+**Exit:** Repo builds; vault deployed with operator whitelist; SDK can connect to vault.
 
 ---
 
-### Day 2 — autoSwap + yieldOptimize
+### Day 2 — autoSwap (required) + 1 optional
 
 | Goal | Tasks |
 |------|--------|
 | **autoSwap** | Best route (Uniswap V3 + multi-hop via QuoterV2/SwapRouter); slippage guard; **simulate default**. |
-| **yieldOptimize** | Aave: lend → borrow → loop (or simple supply); APY estimate; **simulate default**. |
-| **Safety** | Simulate mode default; health factor read before/after borrow; optional max drawdown check. |
+| **One optional** | **yieldOptimize** (Aave lend/borrow/loop or supply) **or** **rebalancePortfolio** (target weights); simulate default. |
+| **Safety** | Simulate mode default; health factor read before/after borrow; max drawdown check. |
 
-**Exit:** User can deposit; agent can autoSwap and yieldOptimize (dry-run and live); fee goes to vault treasury.
+**Exit:** User deposit; agent can autoSwap + 1 optional action (dry-run and live); fee to vault treasury.
 
 ---
 
-### Day 3 — Arbitrage or rebalance + audit log
+### Day 3 — Audit log + finish optional
 
 | Goal | Tasks |
 |------|--------|
-| **arbitrageDetectAndExecute** | Scan price diff (Uniswap vs one other DEX); Aave flashloan; execute if profit &gt; threshold; simulate first. *Or* ship **rebalancePortfolio** only if time is tight. |
-| **Audit log + getReport()** | `getReport()`: PnL, trade history, current positions; append-only. |
+| **getReport()** | PnL, trade history, current positions; append-only audit log. |
+| **Finish** | If Day 2 not done: complete yieldOptimize or rebalancePortfolio. |
 
-**Exit:** At least one of arb or rebalance; users can see PnL and history.
+**Exit:** getReport() usable; users see PnL and history. (Arbitrage → post-MVP.)
 
 ---
 
@@ -44,7 +44,7 @@
 
 | Goal | Tasks |
 |------|--------|
-| **LangGraph / tool schema** | Export tools for LangGraph (or OpenAI / Vercel AI SDK): autoSwap, yieldOptimize, arb/rebalance with correct params and descriptions. |
+| **LangGraph / tool schema** | Export tools for LangGraph (or OpenAI / Vercel AI SDK): autoSwap + in-scope optional action (yieldOptimize or rebalance) with correct params and descriptions. |
 
 **Exit:** LLM agent can call trading actions via standard tool-calling.
 
@@ -73,8 +73,9 @@
 
 ## Post-MVP (backlog)
 
-- Management fee (0.5–2% AUM/year) in vault.
+- **arbitrageDetectAndExecute** — DEX price diff + Aave flashloan.
+- Management fee (0.5–2% AUM/year) in vault; volume fee per trade.
 - More chains (Ethereum L1, other L2s).
-- Scoped wallet (session key / ERC-4337) for “agent can only trade X% of vault”.
+- Session key / ERC-4337 (scoped wallet) for “agent can only trade X% of vault”.
 - Yearn-style strategies beyond Aave loop.
 - Fiat ramp / compliance (KYC) if needed for broader users.

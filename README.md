@@ -2,15 +2,17 @@
 
 **Autonomous DeFi Trading Agent SDK + Vault**
 
-AI agents that **autonomously trade DeFi** (swap, arbitrage, yield optimize, rebalance) in a **safe** way, with **performance-based fees built-in**. Users delegate capital → agent generates profit → you earn a share. Win–win.
+---
+
+AI agents **autonomously trade DeFi** in a **safe** way, with **performance-based fees built-in**. Users delegate capital → agent generates profit → project earns a share. Win–win.
 
 ---
 
 ## Vision
 
 - **Passive yield/trading** without constant monitoring — agent runs within user-defined risk limits.
-- **Safe execution** — simulate by default, health factor guard, max drawdown, scoped wallet (session key / ERC-4337).
-- **Revenue on-chain** — vault contract collects performance fee (e.g. 10–20% of profit) and optional volume fee; transparent and scalable.
+- **Safe execution** — simulate by default, health factor guard, max drawdown, **operator whitelist** (MVP); session key / ERC-4337 post-MVP.
+- **Revenue on-chain** — vault contract collects performance fee (e.g. 15% of profit at withdraw/claim); transparent and scalable.
 
 ---
 
@@ -18,27 +20,29 @@ AI agents that **autonomously trade DeFi** (swap, arbitrage, yield optimize, reb
 
 | Pain | How we address it |
 |------|--------------------|
-| Users want yield but fear liquidation / bad trades / hacks | Simulate default, health factor guard, max drawdown, scoped wallet, audit log. |
+| Users want yield but fear liquidation / bad trades / hacks | Simulate default, health factor guard, max drawdown, **operator whitelist**, audit log. |
 | LLM agents reason well but lack safe on-chain execution | SDK + vault enforce guards; tools default to dry-run and respect limits. |
 | No simple “agent trades, project gets a cut” | On-chain vault deducts fees automatically (profit % + optional volume %). |
 
 ---
 
-## Core features (MVP)
+## Core features (MVP — 5 days)
+
+**Scope:** 1 required action + 1 optional.
 
 ### Trading actions
 
-- **autoSwap(params)** — Best route (Uniswap V3 + multi-hop), execute with slippage guard.
-- **yieldOptimize(asset, amount)** — Lend → borrow → loop leverage on Aave (or farm); uses oracles for pricing.
-- **arbitrageDetectAndExecute()** — Scan price diff across DEXes → Aave flashloan → execute if profit &gt; threshold.
-- **rebalancePortfolio(targetAllocations)** — Auto swap to keep target ratio (e.g. 50% ETH, 30% stable, 20% alt).
+- **autoSwap(params)** — **[Required]** Best route (Uniswap V3 + multi-hop), slippage guard.
+- **yieldOptimize(asset, amount)** — **[Optional, pick one]** Lend → borrow → loop on Aave (or supply).
+- **rebalancePortfolio(targetAllocations)** — **[Optional, pick one]** Auto swap to target ratio (e.g. 50% ETH, 30% stable, 20% alt).
+- **arbitrageDetectAndExecute()** — Post-MVP.
 
 ### Safety & agent-friendly
 
 - **Simulate by default** — dry-run + profit/loss estimate before live tx.
 - **Health factor guard** — no borrow that would push health below user threshold.
 - **Max drawdown** — user sets max loss (e.g. 10%); agent cannot exceed.
-- **Scoped wallet** — session key or ERC-4337 so the agent only trades within limits.
+- **Operator whitelist (MVP)** — vault only allows calls from registered operator; session key / ERC-4337 post-MVP.
 - **Audit log + report** — PnL, trade history, exportable.
 
 ### Business model (built-in)
@@ -105,13 +109,13 @@ console.log(report.pnl, report.trades);
 
 | Day | Content |
 |-----|---------|
-| **Day 1** | SDK core + vault contract (15% profit fee); deploy on Base. |
-| **Day 2** | autoSwap + yieldOptimize; simulate default; health factor guard. |
-| **Day 3** | arbitrageDetectAndExecute (or rebalance) + getReport() / audit log. |
+| **Day 1** | SDK core + vault (15% profit fee, **operator whitelist**); deploy on Base. |
+| **Day 2** | **autoSwap** + one optional (yieldOptimize or rebalance); simulate default; health factor guard. |
+| **Day 3** | getReport() / audit log; finish optional action. |
 | **Day 4** | LangGraph / OpenAI / Vercel AI SDK tool schema. |
 | **Day 5** | SKILL.md + demo agent + docs; publish vault (testnet free, mainnet fees). |
 
-**Monetize early:** Testnet free; mainnet: performance + volume fee on.
+**Monetize early:** Testnet free; mainnet: performance fee on.
 
 ---
 
@@ -128,7 +132,8 @@ console.log(report.pnl, report.trades);
 
 ## Security
 
-- Never pass raw private keys; use viem Account or secure signer / session key.
+- Never pass raw private keys; use viem Account or secure signer.
+- Vault restricts execution to **whitelisted operator(s)** (MVP).
 - Always run with `simulate: true` first for new strategies.
 - Vault is the single entry point for user funds; agent cannot bypass vault rules.
 - Audit log is append-only and verifiable.

@@ -1,0 +1,2 @@
+# SSH keys (private) — do not commit
+.ssh/

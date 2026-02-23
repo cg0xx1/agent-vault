@@ -1,207 +1,149 @@
-# @agentvault/defi — MVP Specification
+# @agentvault/tradeagent — MVP Specification
 
-## 1. Overview
-
-**Package:** `@agentvault/defi`  
-**Version:** v0.1 (MVP)  
-**Goal:** Type-safe, unified TypeScript SDK for core DeFi actions on Uniswap V3 and Aave V3, with an agent skill file for fast AI-agent onboarding.
-
-### Objectives
-
-- Single, predictable API for swap (Uniswap V3) and lend/borrow (Aave V3)
-- Reliable, auditable, small surface area for fast iteration
-- Agent-friendly: bundled skill file so AI agents can install and use the SDK quickly
-
-### Business model (direction)
-
-- **Core SDK:** MIT-licensed; free to use and embed. Priority is adoption by agents, bots, and integrators.
-- **Monetization options (post-MVP):**  
-  - **Support / consulting** — paid support, integration help, or custom chain/protocol work.  
-  - **Managed / SaaS layer** — hosted API or dashboard that uses this SDK (e.g. key management, monitoring, rate limits).  
-  - **Enterprise** — commercial license or SLA for teams that need guarantees or indemnification.  
-- **No protocol fees:** The SDK does not take a cut of swaps or Aave activity; it only simplifies integration. Revenue, if any, comes from services around the SDK, not from user transactions.
+**Autonomous DeFi Trading Agent SDK + Vault**
 
 ---
 
-## 2. Scope
+## 1. Vision & Pain Points
 
-### In scope (MVP)
+### Vision
+
+Enable AI agents to **autonomously trade DeFi** (swap, arbitrage, yield optimize, rebalance) in a **safe** way, with **performance-based fees built-in**. Users delegate capital to the agent; the agent generates profit → the project earns a share (e.g. % of profit or % of volume). Win–win: user profit → project revenue.
+
+### Pain points addressed (real 2026)
+
+| Pain | Solution |
+|------|----------|
+| Users want passive yield/trading but fear risk (liquidation, bad trade, hack) | Simulate-by-default, health factor guard, max drawdown limit, scoped wallet (session key / ERC-4337). |
+| LLM agents are good at reasoning but lack safe on-chain execution + risk management | SDK + vault enforce guards; agent gets tools that default to dry-run and respect user-set limits. |
+| No easy tool for agents to trade with built-in fee share | On-chain vault contract collects performance / volume fees automatically; transparent and composable. |
+
+---
+
+## 2. Core Features (MVP scope)
+
+MVP scope is small enough to ship in **5 days**.
+
+### 2.1 Main actions (trading-focused)
+
+| Action | Description |
+|--------|-------------|
+| **autoSwap(params)** | Find best route (Uniswap V3 + multi-hop), execute with slippage guard. |
+| **yieldOptimize(asset, amount)** | Automatically lend → borrow → loop leverage on Aave, or farm Yearn-like pools (using price oracles). |
+| **arbitrageDetectAndExecute()** | Scan price diff across Uniswap / Pancake / Base DEX → flashloan from Aave → execute if profit &gt; threshold. |
+| **rebalancePortfolio(targetAllocations)** | Auto swap to maintain target ratio (e.g. 50% ETH, 30% stable, 20% alt). |
+
+### 2.2 Safety & agent-friendly
+
+- **Simulate mode by default** — dry-run + estimate profit/loss before any live tx.
+- **Health factor guard** — no borrow/rebalance that would push health factor below user threshold.
+- **Max drawdown limit** — user sets max loss (e.g. 10%); agent cannot exceed it.
+- **Scoped wallet** — session key or ERC-4337 so the agent can only trade within user-defined limits.
+- **Audit log + report** — profit/loss, trade history, exportable for users and auditors.
+
+### 2.3 Business model (built-in — key differentiator)
+
+| Fee type | Range | How it works |
+|----------|--------|--------------|
+| **Performance fee** | 10–20% of agent-generated profit | Smart contract automatically deducts on withdraw or yield claim. |
+| **Management fee** | 0.5–2% AUM/year (by tier) | Accrued over time on assets under management. |
+| **Volume fee** | 0.01–0.05% per trade | Charged on each trade the agent executes (Pionex-style). |
+| **Core SDK** | MIT | Free to use; vault contract (on-chain) collects fees → revenue is on-chain and transparent. |
+| **Post-MVP** | SaaS dashboard | Monitor agent performance, set risk params; subscription $29–299/mo. |
+
+---
+
+## 3. Comparison: Old vs New
+
+| Aspect | @agentvault/defi (old) | @agentvault/tradeagent (new) |
+|--------|-------------------------|------------------------------|
+| **Pain solved** | Basic integration | Passive profit + real automation with safety |
+| **Revenue model** | Consulting / SaaS (slow) | Performance fee + volume cut (scales with profit) |
+| **Moat** | Skill file + simulate | On-chain vault + fee share + risk guards |
+| **Adoption** | Dev / agent builder | Traders / users who want passive yield |
+| **Contest fit** | Good (execution layer) | Strong (AgentFi / DeFAI hot 2026) |
+| **Revenue potential 2026** | Low–medium | High (e.g. Bankr $3.7M fee/8 days, Virtuals $10M+ run rate) |
+
+---
+
+## 4. Scope (MVP)
+
+### In scope
 
 | Area | Detail |
 |------|--------|
-| **Uniswap V3** | Single action: `swap(fromToken, toToken, amount)` with slippage and deadline |
-| **Aave V3** | Two actions: `lend(asset, amount)` and `borrow(asset, amount)` |
-| **Wallet** | viem `WalletClient` (recommended) or ethers-compatible signer |
-| **Chains** | Chain-agnostic; caller supplies client (e.g. Base, Ethereum, Arbitrum, Polygon) |
-| **Agent skill file** | Bundled `SKILL.md` (or equivalent) for when to use, install, and quick usage examples |
+| **Trading actions** | autoSwap (best route + slippage), yieldOptimize (lend/borrow/loop or farm), arbitrageDetectAndExecute (flashloan + DEX diff), rebalancePortfolio (target allocations) |
+| **Safety** | Simulate default, health factor guard, max drawdown (user-set), scoped wallet (session key / ERC-4337), audit log + report |
+| **Vault** | On-chain vault contract that collects performance fee (e.g. 15% of profit on withdraw/claim), optional volume fee |
+| **SDK** | TypeScript SDK for agent: actions above + risk params; viem; chain presets (Base, Arbitrum for low fee) |
+| **Agent tooling** | LangGraph / OpenAI / Vercel AI SDK tool schemas; SKILL.md + demo agent |
 
 ### Out of scope (MVP)
 
-- Uniswap V4, multi-hop routing, or aggregation
-- Aave: withdraw, repay (planned for post-MVP)
-- Native gas estimation helpers (roadmap)
-- Protocol-specific admin or governance actions
+- Full multi-chain deployment (focus Base/Arbitrum first)
+- Custom Yearn-style strategies beyond Aave loop + simple farm
+- Fiat on/off ramp; compliance/KYC (post-MVP)
 
 ---
 
-## 3. Protocols & Actions
+## 5. Protocols & Technical Hooks
 
-### 3.1 Uniswap V3 — Swap
+### 5.1 Uniswap V3 (and DEXs for arb)
 
-- **Action:** Swap an exact amount of one ERC-20 for another.
-- **Key contracts:** SwapRouter02, QuoterV2 (for quote/simulation), Universal Router if needed.
-- **Behavior:**
-  - Resolve pool/route (single-hop in MVP).
-  - Quote via QuoterV2 when `simulate: true` or to compute min out.
-  - Handle ERC-20 approval for `fromToken` when needed.
-  - Enforce `maxSlippagePercent` and `deadlineMinutes`.
+- **autoSwap:** QuoterV2 + SwapRouter (or Universal Router); multi-hop up to N hops; slippage guard.
+- **arbitrageDetectAndExecute:** Quote Uniswap vs Pancake vs Base DEX; compare with Aave flashloan cost; execute if net profit &gt; threshold.
+- **rebalancePortfolio:** Repeated swap calls toward target weights (or batch via router if available).
 
-### 3.2 Aave V3 — Lend (Supply)
+### 5.2 Aave V3
 
-- **Action:** Supply an asset to the Aave V3 pool (lend).
-- **Contract:** Aave V3 Pool.
-- **Behavior:**
-  - Approve asset to pool when needed.
-  - `supply(asset, amount, onBehalfOf?, referralCode?)`.
-  - Optional: set as collateral (`useAsCollateral`).
+- **yieldOptimize:** Supply → borrow → swap → supply (loop leverage); or supply only and track APY (oracle prices).
+- **arbitrageDetectAndExecute:** Use Aave flashloan; repay in same tx after arb.
+- Health factor read before/after; enforce user min health factor.
 
-### 3.3 Aave V3 — Borrow
+### 5.3 Vault contract
 
-- **Action:** Borrow an asset from Aave V3 (caller must have collateral).
-- **Contract:** Aave V3 Pool.
-- **Behavior:**
-  - `borrow(asset, amount, interestRateMode, referralCode?, onBehalfOf?)`.
-  - Support `variable` and `stable` interest rate modes.
+- Holds user deposits; agent operates within vault allowance/scope.
+- On withdraw or yield claim: deduct performance fee (e.g. 15%) to treasury.
+- Optional: per-trade volume fee sent to treasury.
+- Upgrade path: management fee (time-based AUM %) in later version.
 
 ---
 
-## 4. API Surface
+## 6. API Surface (high level)
 
-### 4.1 Entry point
+### 6.1 Entry point
 
-- **Class:** `DeFiActions`
-- **Constructor:** `new DeFiActions(walletClient, options?)`
-  - `walletClient`: viem `WalletClient` (or compatible) with `account` and `chain`.
-  - `options`: optional defaults (see 4.4).
+- **Class:** `TradeAgent` or `AgentVaultClient`
+- **Constructor:** `new TradeAgent(vaultAddress, walletClient, options?)`
+  - `vaultAddress`: on-chain vault the agent is allowed to use.
+  - `walletClient`: viem (or compatible) with account + chain.
+  - `options`: risk limits (maxDrawdown, minHealthFactor), simulate (default true), chain preset.
 
-### 4.2 Methods
+### 6.2 Main methods
 
 | Method | Purpose |
 |--------|--------|
-| `swap(params: SwapParams)` | Uniswap V3 swap |
-| `lend(params: LendParams)` | Aave V3 supply |
-| `borrow(params: BorrowParams)` | Aave V3 borrow |
+| `autoSwap(params)` | Best route swap with slippage guard; returns tx or simulation result. |
+| `yieldOptimize(asset, amount)` | Lend/borrow/loop or farm; returns tx or simulation + estimated APY. |
+| `arbitrageDetectAndExecute(threshold?)` | Scan, flashloan, execute if profit &gt; threshold; returns tx or simulation. |
+| `rebalancePortfolio(targetAllocations)` | Rebalance to target weights; returns tx or simulation. |
+| `getReport()` | Audit log: PnL, trade history, current positions. |
 
-### 4.3 Parameter interfaces
+### 6.3 Safety & config
 
-**SwapParams**
-
-- `fromToken`: `0x${string}` (required)
-- `toToken`: `0x${string}` (required)
-- `amount`: `bigint` (required)
-- `maxSlippagePercent?`: number (default e.g. 0.5)
-- `deadlineMinutes?`: number (default e.g. 20)
-- `simulate?`: boolean (default false)
-
-**LendParams**
-
-- `asset`: `0x${string}` (required)
-- `amount`: `bigint` (required)
-- `useAsCollateral?`: boolean (default true)
-- `simulate?`: boolean (default false)
-
-**BorrowParams**
-
-- `asset`: `0x${string}` (required)
-- `amount`: `bigint` (required)
-- `interestRateMode?`: `'variable' | 'stable'` (default `'variable'`)
-- `simulate?`: boolean (default false)
-
-### 4.4 Configuration (optional)
-
-- `defaultSlippagePercent`: number
-- `defaultDeadlineMinutes`: number
-- `simulation`: boolean (global dry-run)
-
-### 4.5 Return types
-
-- Swap: transaction hash (or simulation result when `simulate: true`).
-- Lend / Borrow: transaction hash (or simulation result when `simulate: true`).
-- Exact types to be defined in implementation (e.g. `{ hash: \`0x${string}\` }` or `SimulateResult`).
-
----
-
-## 5. Non-Functional Requirements
-
-### 5.1 Token approval
-
-- SDK MUST handle ERC-20 approvals when required (Uniswap swap, Aave supply).
-- Approval flow must be safe (allowance check, then approve if needed).
-
-### 5.2 Slippage & deadline
-
-- Swap MUST enforce `maxSlippagePercent` (or equivalent min amount out).
-- Swap MUST use a deadline (block timestamp or equivalent) from `deadlineMinutes`.
-
-### 5.3 Simulation
-
-- When `simulate: true` (or global `simulation: true`), MUST NOT send a real transaction; SHOULD use static call / estimate or protocol quote only.
-
-### 5.4 Errors
-
-- Normalized, typed errors where possible, e.g.:
-  - `SlippageExceededError`
-  - `InsufficientCollateralError`
-  - Generic RPC/contract errors wrapped or documented.
-
-### 5.5 TypeScript
-
-- Full TypeScript support; strict interfaces; export all public types (params, config, errors).
-
-### 5.6 Dependencies
-
-- viem as recommended peer; ethers support optional (adapter or documented compatibility).
-
----
-
-## 6. Agent Skill File
-
-### 6.1 Deliverable
-
-- A **skill file** (e.g. `SKILL.md`) MUST be bundled with the package so AI agents can install and use the SDK quickly (e.g. via Cursor/IDE skills).
-
-### 6.2 Content requirements
-
-The skill file MUST include:
-
-1. **When to use**  
-   Swap tokens (Uniswap V3), supply to Aave V3, or borrow from Aave V3; DeFi automation and agent workflows.
-
-2. **Install**  
-   - Command: `npm install @agentvault/defi viem`
-   - How to wire a wallet client (viem `createWalletClient`, chain, transport, account).
-
-3. **Quick usage**  
-   - Copy-paste examples for:
-     - `swap(...)` with safe defaults (e.g. `simulate: true`, slippage, deadline).
-     - `lend(...)` and `borrow(...)` with safe defaults.
-
-4. **Safety**  
-   - Prefer `simulate: true` for testing; never hardcode private keys; check health factor before borrowing.
-
-### 6.3 Placement
-
-- File name: `SKILL.md` (or equivalent per skill system).
-- Location: package root or documented path so agents can discover it (e.g. `package.json` exports or README link).
+- `options.simulate` — default true (dry-run).
+- `options.maxDrawdown` — e.g. 0.10 (10%); agent must not exceed.
+- `options.minHealthFactor` — e.g. 1.5; no borrow below this.
+- Scoped wallet: vault only allows operations from registered agent/session key or ERC-4337 module.
 
 ---
 
 ## 7. Security & Constraints
 
-- **Signer:** Never require or document passing raw private keys; use viem Account or secure signer.
-- **Simulation:** Recommend testing with `simulate: true` first.
-- **Borrowing:** Callers should check health factor / collateral before borrowing; SDK may document but is not required to enforce in MVP.
-- **Production:** Recommend try-catch and retry logic around all actions.
+- **No raw private keys** in SDK or docs; use viem Account or secure signer / session key.
+- **Simulate first** for every new strategy or param change.
+- **Vault** is the only entry point for user funds; agent cannot move funds outside vault rules.
+- **Audit log** must be append-only and verifiable (on-chain events or signed receipts).
 
 ---
 
@@ -209,30 +151,54 @@ The skill file MUST include:
 
 ### 8.1 Package
 
-- [ ] npm package `@agentvault/defi` (publishable or private).
-- [ ] Exports: `DeFiActions`, param types, config type, and documented errors.
+- [ ] npm package `@agentvault/tradeagent` (publishable or private).
+- [ ] Exports: `TradeAgent` (or `AgentVaultClient`), param types, vault ABI, errors.
 
-### 8.2 Functionality
+### 8.2 Functionality (Phase 1)
 
-- [ ] `swap()` on Uniswap V3 with approval, slippage, deadline, and simulation.
-- [ ] `lend()` on Aave V3 with approval and optional collateral flag.
-- [ ] `borrow()` on Aave V3 with variable/stable rate.
+- [ ] `autoSwap(params)` — best route (Uniswap V3 + multi-hop), slippage guard, simulate default.
+- [ ] `yieldOptimize(asset, amount)` — Aave lend → borrow → loop (or simple supply); simulate + estimated APY.
+- [ ] Basic **vault contract** (e.g. Base/Arbitrum): deposit, withdraw, performance fee 15% on profit.
 
-### 8.3 Agent skill file
+### 8.3 Functionality (Phase 2)
 
-- [ ] `SKILL.md` (or equivalent) included in package.
-- [ ] When to use, install steps, and quick usage examples (swap, lend, borrow) with safe defaults.
+- [ ] `arbitrageDetectAndExecute(threshold?)` — DEX price diff + Aave flashloan; execute if profit &gt; threshold.
+- [ ] `rebalancePortfolio(targetAllocations)` — rebalance to target weights.
+- [ ] LangGraph (or equivalent) tool schema for all actions.
 
-### 8.4 Docs
+### 8.4 Safety & agent
 
-- [ ] README with installation, Quick Start, method signatures, configuration, security notes, roadmap.
-- [ ] This spec file (`spec.md`) complete and aligned with README.
+- [ ] Simulate mode default; health factor guard; max drawdown check (user-set).
+- [ ] Scoped wallet / session key or ERC-4337 integration point.
+- [ ] Audit log + `getReport()` (PnL, trade history).
+
+### 8.5 Skill & demo (Phase 3)
+
+- [ ] SKILL.md (advanced): when to use, install, risk params, few-shot prompts.
+- [ ] Demo agent example: e.g. "Optimize yield for 1000 USDC on Base, max 10% drawdown."
+
+### 8.6 Docs
+
+- [ ] README: vision, pain points, features, install, Quick Start, vault + fee model, roadmap.
+- [ ] This spec aligned with README.
 
 ---
 
-## 9. References
+## 9. Roadmap (MVP in 5 days)
 
-- README: project `README.md`
+| Day | Content |
+|-----|---------|
+| **Day 1** | SDK core + **vault contract** (deposit, withdraw, 15% profit fee); deploy on Base. |
+| **Day 2** | **autoSwap** + **yieldOptimize**; simulate default; health factor guard. |
+| **Day 3** | **arbitrageDetectAndExecute** (or rebalancePortfolio); **getReport()** / audit log. |
+| **Day 4** | LangGraph / OpenAI / Vercel AI SDK **tool schema** export. |
+| **Day 5** | **SKILL.md** + **demo agent** + docs; publish vault (testnet free, mainnet fees on). |
+
+---
+
+## 10. References
+
 - Uniswap V3: SwapRouter02, QuoterV2
-- Aave V3: Pool contract (supply, borrow)
-- viem: WalletClient, chains, http transport
+- Aave V3: Pool, flashloan
+- viem: WalletClient, chains
+- ERC-4337: account abstraction for scoped agent wallets

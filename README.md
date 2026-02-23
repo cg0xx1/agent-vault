@@ -1,169 +1,142 @@
-# @agentvault/defi
+# @agentvault/tradeagent
 
-**Type-safe, unified TypeScript SDK for DeFi actions — Defi platforms**
+**Autonomous DeFi Trading Agent SDK + Vault**
 
-`@agentvault/defi` provides a clean, consistent interface for core DeFi operations on two of the most widely used protocols:
+AI agents that **autonomously trade DeFi** (swap, arbitrage, yield optimize, rebalance) in a **safe** way, with **performance-based fees built-in**. Users delegate capital → agent generates profit → you earn a share. Win–win.
 
-- **Swap** tokens via Uniswap V3
-- **Supply / lend** and **borrow** via Aave V3
+---
 
-The MVP is intentionally focused on these two protocols to ensure high reliability, fast iteration, and easy auditing.
+## Vision
 
-**Scope (MVP)**  
-- Uniswap V3 (swap) and Aave V3 (lend, borrow)  
-- **Agent skill file** — a `SKILL.md` (or equivalent) bundled with the package so AI agents can install and use the SDK quickly via Cursor/IDE skills.
+- **Passive yield/trading** without constant monitoring — agent runs within user-defined risk limits.
+- **Safe execution** — simulate by default, health factor guard, max drawdown, scoped wallet (session key / ERC-4337).
+- **Revenue on-chain** — vault contract collects performance fee (e.g. 10–20% of profit) and optional volume fee; transparent and scalable.
 
-### Features
+---
 
-- **Agent skill file** — bundled `SKILL.md` for fast agent onboarding (install steps, when to use, examples)
-- Single, predictable API across protocols
-- Automatic token approval handling
-- Built-in slippage protection, deadline enforcement, and simulation mode
-- Normalized, typed errors (e.g. `SlippageExceededError`, `InsufficientCollateralError`)
-- Full TypeScript support with strict interfaces
-- Chain-agnostic — works with any EVM chain via viem (recommended) or ethers
-- Designed for autonomous agents, bots, scripts, and automated workflows
+## Pain points (2026)
 
-### Installation
+| Pain | How we address it |
+|------|--------------------|
+| Users want yield but fear liquidation / bad trades / hacks | Simulate default, health factor guard, max drawdown, scoped wallet, audit log. |
+| LLM agents reason well but lack safe on-chain execution | SDK + vault enforce guards; tools default to dry-run and respect limits. |
+| No simple “agent trades, project gets a cut” | On-chain vault deducts fees automatically (profit % + optional volume %). |
+
+---
+
+## Core features (MVP)
+
+### Trading actions
+
+- **autoSwap(params)** — Best route (Uniswap V3 + multi-hop), execute with slippage guard.
+- **yieldOptimize(asset, amount)** — Lend → borrow → loop leverage on Aave (or farm); uses oracles for pricing.
+- **arbitrageDetectAndExecute()** — Scan price diff across DEXes → Aave flashloan → execute if profit &gt; threshold.
+- **rebalancePortfolio(targetAllocations)** — Auto swap to keep target ratio (e.g. 50% ETH, 30% stable, 20% alt).
+
+### Safety & agent-friendly
+
+- **Simulate by default** — dry-run + profit/loss estimate before live tx.
+- **Health factor guard** — no borrow that would push health below user threshold.
+- **Max drawdown** — user sets max loss (e.g. 10%); agent cannot exceed.
+- **Scoped wallet** — session key or ERC-4337 so the agent only trades within limits.
+- **Audit log + report** — PnL, trade history, exportable.
+
+### Business model (built-in)
+
+| Fee | Description |
+|-----|-------------|
+| **Performance fee** | 10–20% of agent-generated profit (vault deducts on withdraw/claim). |
+| **Management fee** | 0.5–2% AUM/year (by tier). |
+| **Volume fee** | 0.01–0.05% per trade (Pionex-style). |
+| **SDK** | MIT; revenue comes from the **on-chain vault**, not the SDK. |
+| **Post-MVP** | SaaS dashboard ($29–299/mo) — monitor agents, set risk params. |
+
+---
+
+## Installation
 
 ```bash
-npm install @agentvault/defi viem
+npm install @agentvault/tradeagent viem
 ```
 
-(viem is strongly recommended for its excellent type safety and small bundle size.)
+---
 
-### Agent skill file
-
-The package includes a **skill file** (`SKILL.md`) so AI agents (e.g. Cursor, other agent runtimes) can discover, install, and use `@agentvault/defi` with minimal setup:
-
-- **When to use** — swap tokens, supply to Aave, or borrow; DeFi automation and agent workflows
-- **Install** — `npm install @agentvault/defi viem` and how to wire a wallet client
-- **Quick usage** — copy-paste examples for `swap`, `lend`, and `borrow` with safe defaults (`simulate: true`, slippage, deadlines)
-
-Agents that support skills can load this file to get consistent, up-to-date instructions and code snippets without reading the full README.
-
-### Quick Start
+## Quick start
 
 ```typescript
-import { DeFiActions } from '@agentvault/defi';
+import { TradeAgent } from '@agentvault/tradeagent';
 import { createWalletClient, http } from 'viem';
-import { baseSepolia } from 'viem/chains';
+import { base } from 'viem/chains';
 
-// Setup wallet client (use your secure signer / account)
 const walletClient = createWalletClient({
-  chain: baseSepolia,
-  transport: http('https://sepolia.base.org'),
-  account: yourAccount, // viem Account or secure signer
+  chain: base,
+  transport: http('https://mainnet.base.org'),
+  account: yourAccount,
 });
 
-// Initialize the DeFi client
-const defi = new DeFiActions(walletClient);
-
-// 1. Swap on Uniswap V3
-const swapTx = await defi.swap({
-  fromToken: '0xfde4C96c8593536E31F229EA8f37b6ADa2699bb2', // USDT on Base Sepolia
-  toToken:   '0x036CbD53842c5426634e7929541eC2318f3dCF7e', // USDC
-  amount: 1000_000000n, // 1000 USDT (6 decimals)
-  maxSlippagePercent: 0.7,
-  deadlineMinutes: 20,
-  simulate: false,
+const agent = new TradeAgent(VAULT_ADDRESS, walletClient, {
+  simulate: true,        // default: dry-run first
+  maxDrawdown: 0.10,    // 10% max loss
+  minHealthFactor: 1.5,
 });
 
-console.log('Swap tx hash:', swapTx);
-
-// 2. Supply / lend to Aave V3
-const supplyTx = await defi.lend({
-  asset: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', // USDC
-  amount: 2500_000000n,
-  useAsCollateral: true,
+// Auto swap with best route
+const swapResult = await agent.autoSwap({
+  fromToken: USDC,
+  toToken: WETH,
+  amount: 1000_000000n,
+  maxSlippagePercent: 0.5,
 });
 
-console.log('Supplied to Aave V3:', supplyTx);
-
-// 3. Borrow from Aave V3 (after supplying collateral)
-const borrowTx = await defi.borrow({
-  asset: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', // USDC
-  amount: 800_000000n,
-  interestRateMode: 'variable',
+// Yield optimize: lend + optional loop on Aave
+const yieldResult = await agent.yieldOptimize({
+  asset: USDC,
+  amount: 5000_000000n,
 });
 
-console.log('Borrowed:', borrowTx);
+// Report: PnL + trade history
+const report = await agent.getReport();
+console.log(report.pnl, report.trades);
 ```
 
-### Supported Protocols & Actions (v0.1 – MVP)
+---
 
-| Protocol     | Actions Supported              | Key Contracts Used                          | Typical Chains              |
-| ------------ | ------------------------------ | ------------------------------------------- | --------------------------- |
-| Uniswap V3   | swap                           | SwapRouter02 / QuoterV2 / Universal Router  | Base, Ethereum, Arbitrum    |
-| Aave V3      | lend / supply, borrow           | Pool contract                                | Base, Ethereum, Polygon     |
+## Roadmap (MVP in 5 days)
 
-### Method Signatures
+| Day | Content |
+|-----|---------|
+| **Day 1** | SDK core + vault contract (15% profit fee); deploy on Base. |
+| **Day 2** | autoSwap + yieldOptimize; simulate default; health factor guard. |
+| **Day 3** | arbitrageDetectAndExecute (or rebalance) + getReport() / audit log. |
+| **Day 4** | LangGraph / OpenAI / Vercel AI SDK tool schema. |
+| **Day 5** | SKILL.md + demo agent + docs; publish vault (testnet free, mainnet fees). |
 
-#### `swap(params: SwapParams)`
+**Monetize early:** Testnet free; mainnet: performance + volume fee on.
 
-```typescript
-interface SwapParams {
-  fromToken: `0x${string}`;
-  toToken: `0x${string}`;
-  amount: bigint;
-  maxSlippagePercent?: number;   // default: 0.5
-  deadlineMinutes?: number;      // default: 20
-  simulate?: boolean;           // default: false
-}
-```
+---
 
-#### `lend(params: LendParams)`
+## Comparison: execution SDK vs trading agent + vault
 
-```typescript
-interface LendParams {
-  asset: `0x${string}`;
-  amount: bigint;
-  useAsCollateral?: boolean;    // default: true
-  simulate?: boolean;
-}
-```
+| Aspect | Execution SDK (e.g. defi-only) | @agentvault/tradeagent |
+|--------|--------------------------------|-------------------------|
+| Value | Basic swap/lend/borrow | Passive profit + automation + safety |
+| Revenue | Consulting / SaaS | Performance + volume fee (scales with profit) |
+| Moat | Skill file + simulate | On-chain vault + fee share + risk guards |
+| Fit for AgentFi/DeFAI 2026 | Good | Strong |
 
-#### `borrow(params: BorrowParams)`
+---
 
-```typescript
-interface BorrowParams {
-  asset: `0x${string}`;
-  amount: bigint;
-  interestRateMode?: 'variable' | 'stable';   // default: 'variable'
-  simulate?: boolean;
-}
-```
+## Security
 
-### Configuration (optional)
+- Never pass raw private keys; use viem Account or secure signer / session key.
+- Always run with `simulate: true` first for new strategies.
+- Vault is the single entry point for user funds; agent cannot bypass vault rules.
+- Audit log is append-only and verifiable.
 
-```typescript
-new DeFiActions(walletClient, {
-  defaultSlippagePercent: 0.8,
-  defaultDeadlineMinutes: 30,
-  simulation: true,               // dry-run all calls during development
-});
-```
+---
 
-### Security & Best Practices
+## License
 
-- Use a secure signer (never hardcode private keys)
-- Always test with `simulate: true` first
-- Check health factor / collateral before borrowing
-- Wrap calls in try-catch + retry logic for production agents
+MIT (SDK). Vault contract may have separate license; fees are on-chain and transparent.
 
-### License
-
-MIT
-
-### Roadmap
-
-- **Agent skill file** — ship `SKILL.md` (or equivalent) in the package for agent-friendly install and usage
-- Withdraw & repay actions
-- Multi-hop / best-route aggregation
-- More Aave deployments & chains
-- Gas estimation helpers
-- Uniswap V4 support (when widely available)
-
-Contributions welcome — especially bug fixes, new chains, or improved docs!
-
-**Build reliable, safe DeFi automation.**
+**Build autonomous, safe DeFi agents that earn for users and for the project.**

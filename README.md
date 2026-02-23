@@ -109,7 +109,7 @@ console.log(report.pnl, report.trades);
 
 | Day | Content |
 |-----|---------|
-| **Day 1** | SDK core + vault (15% profit fee, **operator whitelist**); deploy on Base. |
+| **Day 1** | SDK core + vault (fee treasury, 15% profit fee, **operator whitelist**; no user deposit custody); deploy on Base. |
 | **Day 2** | **autoSwap** + one optional (yieldOptimize or rebalance); simulate default; health factor guard. |
 | **Day 3** | getReport() / audit log; finish optional action. |
 | **Day 4** | LangGraph / OpenAI / Vercel AI SDK tool schema. |
@@ -135,7 +135,7 @@ console.log(report.pnl, report.trades);
 - Never pass raw private keys; use viem Account or secure signer.
 - Vault restricts execution to **whitelisted operator(s)** (MVP).
 - Always run with `simulate: true` first for new strategies.
-- Vault is the single entry point for user funds; agent cannot bypass vault rules.
+- Vault does not hold user funds; user funds stay in wallet or DeFi positions. Agent operates via user-approved txs; vault only receives fees.
 - Audit log is append-only and verifiable.
 
 ---

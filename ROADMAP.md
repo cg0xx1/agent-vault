@@ -11,7 +11,7 @@
 | Goal | Tasks |
 |------|--------|
 | **SDK core** | `TradeAgent` (or `AgentVaultClient`) with viem; chain presets (Base, Arbitrum). |
-| **Vault contract** | Deposit, withdraw; **operator whitelist** (only whitelisted operator can execute); **performance fee 15%** on profit at withdraw/claim. Deploy on Base Sepolia or Base mainnet. |
+| **Vault contract** | Fee treasury (no user deposit custody); **operator whitelist** (only whitelisted operator can execute); **performance fee 15%** on profit at withdraw/claim. Deploy on Base Sepolia or Base mainnet. |
 
 **Exit:** Repo builds; vault deployed with operator whitelist; SDK can connect to vault.
 
@@ -25,7 +25,7 @@
 | **One optional** | **yieldOptimize** (Aave lend/borrow/loop or supply) **or** **rebalancePortfolio** (target weights); simulate default. |
 | **Safety** | Simulate mode default; health factor read before/after borrow; max drawdown check. |
 
-**Exit:** User deposit; agent can autoSwap + 1 optional action (dry-run and live); fee to vault treasury.
+**Exit:** User funds in wallet/positions; agent can autoSwap + 1 optional action (dry-run and live); fee to vault treasury when profit is realized.
 
 ---
 
@@ -58,7 +58,7 @@
 | **Demo agent** | Example: *"Optimize yield for 1000 USDC on Base, max 10% drawdown"* — simulate then live (testnet or mainnet). |
 | **Docs + monetize** | README/landing updated; **testnet free**; **mainnet**: performance + volume fee on. Publish vault on Base/Arbitrum. |
 
-**Exit:** MVP complete; public vault; docs and demo ready; revenue when users deposit and agent profits.
+**Exit:** MVP complete; public vault; docs and demo ready; revenue when users realize profit via the agent (fee to vault).
 
 ---
 

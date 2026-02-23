@@ -64,7 +64,7 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 |------|--------|
 | **Trading actions** | **autoSwap** (best route + slippage) required; **one of**: yieldOptimize (lend/borrow/loop) or rebalancePortfolio (target allocations). Arbitrage → post-MVP. |
 | **Safety** | Simulate default, health factor guard, max drawdown (user-set), **operator whitelist** (vault only allows calls from registered operator), audit log + report |
-| **Vault** | On-chain vault: deposit, withdraw, **performance fee 15%** on profit at withdraw/claim. Volume fee optional / post-MVP. |
+| **Vault** | On-chain fee treasury (no user deposit custody): **performance fee 15%** on profit at user withdraw/claim; operator whitelist. Volume fee optional / post-MVP. |
 | **SDK** | TypeScript SDK: TradeAgent/AgentVaultClient, autoSwap (+ 1 optional action), risk params; viem; chain presets (Base, Arbitrum) |
 | **Agent tooling** | LangGraph / OpenAI / Vercel AI SDK tool schema for in-scope actions; SKILL.md + demo agent |
 
@@ -92,8 +92,8 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 
 ### 4.3 Vault contract
 
-- Holds user deposits; only **whitelisted operator(s)** can execute trading actions on behalf of the vault.
-- On withdraw or yield claim: deduct performance fee (e.g. 15%) to treasury.
+- **Does not hold user deposits.** User funds stay in the user’s wallet or in DeFi positions (e.g. Aave, liquidity); the agent operates against those via the SDK with user-signed transactions.
+- Vault acts as **fee treasury + operator registry**: only **whitelisted operator(s)** can trigger fee-eligible actions; when the user (or agent on their behalf) realizes profit (e.g. withdraw or yield claim from a protocol), a performance fee (e.g. 15%) is sent to the vault treasury.
 - Optional/post-MVP: per-trade volume fee, management fee (time-based AUM %).
 
 ---
@@ -132,7 +132,7 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 - **No raw private keys** in SDK or docs; use viem Account or secure signer.
 - **Operator whitelist:** vault restricts execution to registered operator(s); no arbitrary EOA can call vault actions.
 - **Simulate first** for every new strategy or param change.
-- **Vault** is the only entry point for user funds; agent cannot move funds outside vault rules.
+- **No custody:** user funds remain in user wallet or in DeFi positions; vault does not hold them. Agent moves funds only via user-approved transactions; vault only receives fees.
 - **Audit log** must be append-only and verifiable (on-chain events or signed receipts).
 
 ---
@@ -146,7 +146,7 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 
 ### 7.2 Functionality (Phase 1 — must ship)
 
-- [ ] **Vault contract** (Base/Arbitrum): deposit, withdraw, performance fee 15% on profit; **operator whitelist** (only whitelisted operator can execute).
+- [ ] **Vault contract** (Base/Arbitrum): fee treasury (no user deposit custody); performance fee 15% on profit at withdraw/claim; **operator whitelist** (only whitelisted operator can execute fee-eligible flows).
 - [ ] `autoSwap(params)` — best route (Uniswap V3 + multi-hop), slippage guard, simulate default.
 
 ### 7.3 Functionality (Phase 2 — one optional + tool schema)
@@ -177,7 +177,7 @@ Within 5 days: ship **autoSwap** + **one of** yieldOptimize or rebalancePortfoli
 
 | Day | Content |
 |-----|---------|
-| **Day 1** | SDK core + **vault contract** (deposit, withdraw, 15% profit fee, **operator whitelist**); deploy on Base. |
+| **Day 1** | SDK core + **vault contract** (fee treasury, 15% profit fee on withdraw/claim, **operator whitelist**; no user deposit custody); deploy on Base. |
 | **Day 2** | **autoSwap** (required) + **one optional:** yieldOptimize or rebalancePortfolio; simulate default; health factor guard. |
 | **Day 3** | **getReport()** / audit log; finish optional action if not done. |
 | **Day 4** | LangGraph / OpenAI / Vercel AI SDK **tool schema** for in-scope actions. |
